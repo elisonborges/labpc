@@ -1,0 +1,56 @@
+name: Publicar LabPC e sincronizar Semáforo IA
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: labpc-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Obter Central LabPC
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Preparar site estático
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/labpc-site"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/labpc-site"
+          rm -rf "$RUNNER_TEMP/labpc-site/.github"
+          mkdir -p "$RUNNER_TEMP/labpc-site/labmaker/semaforo-ia"
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+            https://raw.githubusercontent.com/elisonborges/semaforo-ia-microbit/main/index.html \
+            -o "$RUNNER_TEMP/semaforo.html"
+          test -s "$RUNNER_TEMP/semaforo.html"
+          grep -q 'id="canvas"' "$RUNNER_TEMP/semaforo.html"
+          grep -q 'id="modelUrl"' "$RUNNER_TEMP/semaforo.html"
+          cp "$RUNNER_TEMP/semaforo.html" "$RUNNER_TEMP/labpc-site/labmaker/semaforo-ia/index.html"
+          test -f "$RUNNER_TEMP/labpc-site/index.html"
+          test -f "$RUNNER_TEMP/labpc-site/CNAME"
+      - name: Preparar artefato Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/labpc-site
+      - name: Publicar
+        id: deployment
+        uses: actions/deploy-pages@v4
