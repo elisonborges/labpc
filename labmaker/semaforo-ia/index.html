@@ -1,1 +1,645 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Semáforo Inteligente IA | LabMaker</title><link rel="canonical" href="https://elisonborges.github.io/semaforo-ia-microbit/"><meta http-equiv="refresh" content="0;url=https://elisonborges.github.io/semaforo-ia-microbit/"></head><body><main><h1>Semáforo Inteligente IA</h1><p>Redirecionando para o projeto.</p><p><a href="https://elisonborges.github.io/semaforo-ia-microbit/">Acessar Semáforo Inteligente IA</a></p><p><a href="../">Voltar ao LabMaker</a></p></main></body></html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Semáforo Inteligente — Teachable Machine + micro:bit</title>
+
+  <!-- Bibliotecas oficiais usadas pelo exemplo de Pose do Teachable Machine -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8.3/dist/teachablemachine-pose.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #172033;
+      --muted: #64748b;
+      --border: #dbe2ea;
+      --ok: #15803d;
+      --warn: #b45309;
+      --bad: #b91c1c;
+      --blue: #1d4ed8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 30px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin: 0 0 22px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.06);
+    }
+
+    .full { grid-column: 1 / -1; }
+
+    label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 7px;
+    }
+
+    input[type="url"] {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 15px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      margin: 8px 8px 0 0;
+    }
+
+    .primary { background: var(--blue); color: #fff; }
+    .secondary { background: #e2e8f0; color: #0f172a; }
+    .danger { background: #fee2e2; color: #991b1b; }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .status {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #f1f5f9;
+      color: #334155;
+      min-height: 42px;
+    }
+
+    .status.ok {
+      background: #dcfce7;
+      color: var(--ok);
+    }
+
+    .status.warn {
+      background: #fef3c7;
+      color: var(--warn);
+    }
+
+    .status.bad {
+      background: #fee2e2;
+      color: var(--bad);
+    }
+
+    .camera-area {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 340px;
+      background: #0f172a;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    canvas {
+      width: min(100%, 400px);
+      height: auto;
+      display: block;
+    }
+
+    .result {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .metric {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: #fff;
+    }
+
+    .metric small {
+      display: block;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .metric strong {
+      font-size: 20px;
+    }
+
+    .lamp {
+      width: 22px;
+      height: 22px;
+      display: inline-block;
+      border-radius: 50%;
+      vertical-align: middle;
+      margin-right: 7px;
+      background: #cbd5e1;
+      border: 1px solid #94a3b8;
+    }
+
+    .lamp.red.active { background: #ef4444; }
+    .lamp.yellow.active { background: #facc15; }
+    .lamp.green.active { background: #22c55e; }
+
+    .instructions {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    .instructions li {
+      margin-bottom: 7px;
+    }
+
+    .tiny {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .log {
+      margin: 0;
+      max-height: 180px;
+      overflow: auto;
+      background: #0b1220;
+      color: #dbeafe;
+      border-radius: 12px;
+      padding: 12px;
+      font: 12px/1.45 Consolas, monospace;
+      white-space: pre-wrap;
+    }
+
+    @media (max-width: 800px) {
+      .grid { grid-template-columns: 1fr; }
+      .full { grid-column: auto; }
+      .result { grid-template-columns: 1fr; }
+    }
+  </style>
+  <link rel="icon" href="https://annaone.com.br/assets/anna-symbol.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://annaone.com.br/shared/anna-institutional.css?v=1.0">
+  <script defer src="https://annaone.com.br/shared/anna-institutional.js?v=1.0"></script>
+  <style>.anna-institutional-header .anna-menu{margin:0}.anna-institutional-header,.anna-institutional-footer{flex-shrink:0}body>.wrap{width:100%;flex:1 0 auto}</style>
+<style>
+[hidden]{display:none!important}.wrap{max-width:1120px;padding:20px 24px}.crumb{font-size:11px;letter-spacing:.12em;font-weight:800;color:#087cff;margin:0 0 6px}h1{color:#092a50;font-size:clamp(25px,3vw,34px)}h2{font-size:19px;margin:0 0 12px;color:#123e70}h3{font-size:15px;margin:16px 0 8px}.subtitle{margin-bottom:14px}.tabs{display:flex;gap:8px;border-bottom:1px solid #dbe2ea;margin-bottom:12px}.tabs button{flex:1;margin:0 0 8px;background:#e6eef8;color:#092a50}.tabs button[aria-pressed=true]{background:#087cff;color:white}.summary{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.summary span{padding:5px 9px;background:#eaf1f9;border-radius:8px;font-size:12px;font-weight:700}.panel{margin-bottom:12px}.experiment-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;align-items:start}.card{padding:16px}.camera-area{position:relative;min-height:0;height:clamp(200px,38vh,360px)}canvas{width:auto;max-width:100%;max-height:100%;object-fit:contain}#cameraPlaceholder{position:absolute;color:#cbd5e1;font-size:14px}.actions,.test-buttons{display:flex;flex-wrap:wrap;gap:6px}.actions button,.test-buttons button{margin:8px 0 0}.test-buttons button{flex:1;font-size:13px;padding:9px}.red-test{background:#fee2e2;color:#991b1b}.yellow-test{background:#fef3c7;color:#854d0e}.green-test{background:#dcfce7;color:#166534}.result{grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.metric strong{font-size:18px;overflow-wrap:anywhere}progress{display:block;width:100%;height:10px;accent-color:#16a34a;margin-top:6px}.signal-card{text-align:center}.signal{display:flex;flex-direction:column;align-items:center;gap:12px;background:#172033;border:7px solid #334155;border-radius:22px;width:104px;padding:13px;margin:10px auto 16px}.signal .lamp{width:55px;height:55px;margin:0;border:2px solid #475569}.signal .red{background:#592a32}.signal .yellow{background:#605022}.signal .green{background:#224d39}.signal .lamp.active{box-shadow:0 0 16px currentColor}.signal .red.active{background:#ef4444;color:#ef4444}.signal .yellow.active{background:#facc15;color:#facc15}.signal .green.active{background:#22c55e;color:#22c55e}fieldset{border:1px solid #dbe2ea;border-radius:10px;padding:10px}fieldset label{font-size:14px;margin:8px 0}legend{font-size:13px;color:#52627a}.technical{padding:10px 14px}.technical summary{cursor:pointer;font-size:13px;font-weight:700}.technical .log{margin-top:10px}button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #f59e0b;outline-offset:3px}@media(max-width:700px){.experiment-grid{grid-template-columns:1fr}.wrap{padding:14px}.tabs button{font-size:12px;padding:10px 4px}.result{grid-template-columns:1fr 1fr}.camera-area{height:260px}}
+</style></head>
+
+<body>
+  <header class="anna-institutional-header"><div class="anna-head-inner"><a class="anna-brand" href="https://annaone.com.br/" aria-label="AnnA One — início"><img src="https://annaone.com.br/assets/anna-symbol.svg" alt=""><span><strong>AnnA <span>One</span></strong><small>TECNOLOGIA E EDUCAÇÃO JUNTAS</small></span></a><button class="anna-menu" type="button" aria-controls="anna-nav" aria-expanded="false">Menu</button><nav class="anna-nav" id="anna-nav" aria-label="Navegação institucional"><a href="https://labpc.annaone.com.br/labmaker/">← LabMaker</a><a href="https://labpc.annaone.com.br/">Central LabPC</a><a href="https://annaone.com.br/">AnnA One</a></nav></div></header>
+  <main class="wrap">
+    <p class="crumb">LABMAKER / PROJETOS INTELIGENTES</p>
+    <h1>🚦 Semáforo Inteligente IA</h1><p class="subtitle">Controle um semáforo com gestos e inteligência artificial.</p>
+    <nav class="tabs" aria-label="Etapas"><button type="button" data-tab="prepare" aria-pressed="true">1. Preparar</button><button type="button" data-tab="experiment" aria-pressed="false">2. Experimentar</button><button type="button" data-tab="help" aria-pressed="false">3. Ajuda</button></nav>
+    <div class="summary" aria-live="polite"><span id="sumModel">IA: não carregada</span><span id="sumSerial">Modo: Simulação</span><span id="sumCamera">Câmera: parada</span></div>
+    <section id="prepare" class="panel">
+      <div class="grid">
+        <section class="card"><h2>1. Escolha o modo</h2><fieldset><legend>Como deseja experimentar?</legend><label><input type="radio" name="mode" value="sim" checked> Simulação — sem micro:bit</label><label><input type="radio" name="mode" value="real"> Real — micro:bit por USB</label></fieldset>
+        <div id="hardware" hidden><button id="connect" class="primary">Conectar micro:bit</button><button id="disconnect" class="danger" disabled>Desconectar</button><div id="serialStatus" class="status">Micro:bit não conectado.</div><p class="tiny">Use Chrome/Chromium compatível e selecione a porta USB do micro:bit.</p></div>
+        <h3>Teste manual</h3><p class="tiny">Confira as cores antes de usar a IA. Observe o semáforo virtual ou os LEDs físicos.</p><div class="test-buttons"><button class="manual red-test" data-command="VERMELHO">Vermelho</button><button class="manual yellow-test" data-command="AMARELO">Amarelo</button><button class="manual green-test" data-command="VERDE">Verde</button></div><p id="testResult" role="status">Nenhum teste realizado.</p></section>
+        <section class="card"><h2>2. Carregue a IA</h2><label for="modelUrl">Link do modelo de Pose</label><input id="modelUrl" type="url" placeholder="https://teachablemachine.withgoogle.com/models/…/"><button id="loadModel" class="primary">Carregar IA</button><div id="modelStatus" class="status">Nenhum modelo carregado.</div><p class="tiny">Treine três classes: VERMELHO, AMARELO e VERDE. <a href="https://teachablemachine.withgoogle.com/" target="_blank" rel="noopener">Abrir Teachable Machine</a>.</p><button id="goExperiment" class="secondary">Ir para o experimento →</button></section>
+      </div>
+    </section>
+    <section id="experiment" class="panel" hidden>
+      <div class="experiment-grid">
+        <section class="card"><h2>Reconhecimento de gestos</h2><div class="camera-area"><canvas id="canvas" width="400" height="400"></canvas><span id="cameraPlaceholder">Câmera parada</span></div><div class="actions"><button id="startCamera" class="primary" disabled>Iniciar câmera</button><button id="stopCamera" class="danger" disabled>Parar câmera</button></div><div class="result"><div class="metric"><small>IA detectou</small><strong id="predictedClass">—</strong></div><div class="metric"><small>Confiança</small><strong id="confidence">—</strong><progress id="confidenceBar" max="100" value="0" aria-label="Confiança da IA"></progress></div></div><div class="status" id="decisionStatus" role="status">Aguardando modelo e câmera.</div></section>
+        <section class="card signal-card"><h2>Semáforo virtual</h2><div class="signal" aria-label="Semáforo"><span class="lamp red" id="lampRed" aria-label="Vermelho"></span><span class="lamp yellow" id="lampYellow" aria-label="Amarelo"></span><span class="lamp green" id="lampGreen" aria-label="Verde"></span></div><div class="metric"><small id="commandLabel">Última cor simulada</small><strong id="lastCommand">—</strong></div><p class="tiny" id="signalNote">Simulação: nenhuma comunicação USB.</p><div class="test-buttons"><button class="manual red-test" data-command="VERMELHO">Vermelho</button><button class="manual yellow-test" data-command="AMARELO">Amarelo</button><button class="manual green-test" data-command="VERDE">Verde</button></div><p class="tiny">Teste manual disponível com a câmera parada.</p></section>
+      </div>
+    </section>
+    <section id="help" class="panel" hidden><section class="card"><h2>Como usar na aula</h2><ol class="instructions"><li>Abra o Teachable Machine e crie um projeto de Pose.</li><li>Crie as classes VERMELHO, AMARELO e VERDE, registre gestos distintos e treine o modelo.</li><li>Exporte o modelo com hospedagem online e copie o link.</li><li>Em Preparar, escolha Simulação ou Real. No modo Real, conecte o micro:bit por USB e teste os LEDs.</li><li>Carregue a IA, abra Experimentar e inicie a câmera.</li><li>Faça os gestos e observe o semáforo. Pare a câmera ao terminar.</li></ol><h3>Montagem e programação</h3><p>O micro:bit precisa estar programado para receber pela serial USB, a 115200 baud, os comandos VERMELHO, AMARELO e VERDE terminados por quebra de linha e acionar o LED correspondente. Use o circuito e os pinos definidos pelo professor; este repositório não contém o programa do dispositivo.</p><p><a href="https://makecode.microbit.org/" target="_blank" rel="noopener">Abrir MakeCode</a></p><p class="tiny">A câmera precisa de permissão e a comunicação Web Serial requer navegador compatível e HTTPS ou localhost. A simulação manual dispensa micro:bit e modelo; a IA depende das bibliotecas e do modelo online.</p></section></section>
+    <details class="card technical"><summary>Registro técnico</summary><pre class="log" id="log"></pre></details>
+  </main>
+  <script>
+    // ==========================================================
+    // CONFIGURAÇÃO
+    // ==========================================================
+    const CONFIDENCE_THRESHOLD = 0.80;
+    const SAME_CLASS_REQUIRED = 3;
+    const SEND_COOLDOWN_MS = 700;
+
+    let model = null;
+    let webcam = null;
+    let maxPredictions = 0;
+    let animationId = null;
+    let mode = "sim", cameraRunning = false, cameraBusy = false, generation = 0, serialBusy = false, sending = false;
+
+    let serialPort = null;
+    let serialWriter = null;
+
+    let candidateClass = "";
+    let candidateCount = 0;
+    let lastSentClass = "";
+    let lastSentAt = 0;
+
+    const COMMANDS = {
+      "VERMELHO": "VERMELHO",
+      "AMARELO": "AMARELO",
+      "VERDE": "VERDE"
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function log(message) {
+      const now = new Date().toLocaleTimeString();
+      $("log").textContent += `[${now}] ${message}\n`;
+      $("log").scrollTop = $("log").scrollHeight;
+    }
+
+    function setStatus(id, message, type = "") {
+      const el = $(id);
+      el.textContent = message;
+      el.className = "status" + (type ? " " + type : "");
+    }
+
+    function normalizeLabel(label) {
+      return String(label || "").trim().toUpperCase();
+    }
+
+    function clearLamps() {
+      $("lampRed").classList.remove("active");
+      $("lampYellow").classList.remove("active");
+      $("lampGreen").classList.remove("active");
+    }
+
+    function showLamp(command) {
+      clearLamps();
+      if (command === "VERMELHO") $("lampRed").classList.add("active");
+      if (command === "AMARELO") $("lampYellow").classList.add("active");
+      if (command === "VERDE") $("lampGreen").classList.add("active");
+    }
+
+    function normalizeModelUrl(url) {
+      let value = String(url || "").trim();
+      if (!value) throw new Error("Digite a URL do modelo.");
+
+      if (!value.endsWith("/")) value += "/";
+      if (!value.startsWith("https://teachablemachine.withgoogle.com/models/")) {
+        throw new Error("Use a URL do modelo do Teachable Machine.");
+      }
+      return value;
+    }
+
+    // ==========================================================
+    // TEACHABLE MACHINE
+    // ==========================================================
+    async function loadModel() {
+      if (cameraRunning || cameraBusy) return;
+      $("loadModel").disabled = true;
+      $("startCamera").disabled = true;
+      model = null;
+      $("sumModel").textContent = "IA: carregando";
+      try {
+        const url = normalizeModelUrl($("modelUrl").value);
+
+        setStatus("modelStatus", "Carregando modelo...", "warn");
+        log("Carregando modelo: " + url);
+
+        const modelURL = url + "model.json";
+        const metadataURL = url + "metadata.json";
+
+        const loaded = await tmPose.load(modelURL, metadataURL);
+        const labels = loaded.getClassLabels().map(normalizeLabel);
+        if (labels.length !== 3 || !Object.keys(COMMANDS).every(x => labels.includes(x))) throw new Error("O modelo deve conter exatamente VERMELHO, AMARELO e VERDE.");
+        model = loaded;
+        try { localStorage.setItem("semaforo-model-url", url); } catch (_) {}
+        $("sumModel").textContent = "IA: carregada";
+        maxPredictions = model.getTotalClasses();
+
+        if (maxPredictions !== 3) {
+          log("Aviso: o modelo possui " + maxPredictions + " classes. O projeto espera 3.");
+        }
+
+        setStatus("modelStatus", `Modelo carregado (${maxPredictions} classes).`, "ok");
+        $("startCamera").disabled = false;
+
+        // Checagem das classes.
+        log("Modelo carregado com sucesso.");
+      } catch (error) {
+        console.error(error);
+        setStatus("modelStatus", "Erro ao carregar o modelo: " + error.message, "bad");
+        log("ERRO modelo: " + error.message);
+        $("sumModel").textContent = "IA: não carregada";
+      } finally { syncControls(); }
+    }
+
+    function syncControls() {
+      $("startCamera").disabled = !model || cameraRunning || cameraBusy || (mode === "real" && !serialWriter);
+      $("stopCamera").disabled = !cameraRunning || cameraBusy;
+      $("loadModel").disabled = cameraRunning || cameraBusy;
+      document.querySelectorAll('input[name="mode"]').forEach(e => e.disabled = cameraRunning || cameraBusy || serialBusy || sending);
+      document.querySelectorAll(".manual").forEach(e => e.disabled = cameraRunning || cameraBusy || serialBusy || sending || (mode === "real" && !serialWriter));
+      $("connect").disabled = !!serialWriter || serialBusy || sending || cameraRunning || cameraBusy;
+      $("disconnect").disabled = !serialWriter || serialBusy || sending || cameraRunning || cameraBusy;
+    }
+    async function startCamera() {
+      if (!model || cameraRunning || cameraBusy || (mode === "real" && !serialWriter)) return;
+      cameraBusy = true; syncControls();
+      try {
+        webcam = new tmPose.Webcam(400, 400, true);
+        await webcam.setup(); await webcam.play();
+        cameraRunning = true; generation++;
+        candidateClass = ""; candidateCount = 0; lastSentClass = ""; lastSentAt = 0;
+        $("cameraPlaceholder").hidden = true;
+        $("sumCamera").textContent = "Câmera: ativa";
+        setStatus("decisionStatus","Câmera ativa. Faça um gesto.","ok");
+        const token = generation;
+        animationId = requestAnimationFrame(() => loop(token));
+      } catch(error) {
+        if(webcam) webcam.stop(); webcam = null;
+        setStatus("decisionStatus","Não foi possível iniciar a câmera: "+error.message,"bad");
+        log("ERRO câmera: "+error.message);
+      } finally {cameraBusy = false; syncControls();}
+    }
+    function stopCamera() {
+      cameraRunning = false; generation++; cancelAnimationFrame(animationId);
+      if(webcam) webcam.stop(); webcam = null;
+      $("canvas").getContext("2d").clearRect(0,0,400,400);
+      $("cameraPlaceholder").hidden = false; $("sumCamera").textContent = "Câmera: parada";
+      $("predictedClass").textContent = "—"; $("confidence").textContent = "—"; $("confidenceBar").value = 0;
+      setStatus("decisionStatus","Câmera parada."); syncControls();
+    }
+    async function loop(token) {
+      if(!cameraRunning || token !== generation || !webcam || !model) return;
+      webcam.update(); await predict(token);
+      if(cameraRunning && token === generation) animationId = requestAnimationFrame(() => loop(token));
+    }
+    async function predict(token) {
+      try {
+        const canvas = $("canvas");
+
+        const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
+        const prediction = await model.predict(posenetOutput);
+        if(!cameraRunning || token !== generation || !webcam) return;
+
+        let best = prediction[0];
+        for (const p of prediction) {
+          if (p.probability > best.probability) best = p;
+        }
+
+        const label = normalizeLabel(best.className);
+        const probability = best.probability;
+
+        $("predictedClass").textContent = label || "—";
+        $("confidence").textContent = (probability * 100).toFixed(0) + "%";
+        $("confidenceBar").value = probability * 100;
+
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(webcam.canvas, 0, 0);
+
+        if (pose) {
+          tmPose.drawKeypoints(pose.keypoints, 0.5, ctx);
+          tmPose.drawSkeleton(pose.keypoints, 0.5, ctx);
+        }
+
+        if (!Object.hasOwn(COMMANDS,label)) {
+          candidateClass = ""; candidateCount = 0;
+          setStatus(
+            "decisionStatus",
+            "Classe reconhecida não mapeada. Use VERMELHO, AMARELO ou VERDE.",
+            "warn"
+          );
+          return;
+        }
+
+        if (probability < CONFIDENCE_THRESHOLD) {
+          candidateClass = "";
+          candidateCount = 0;
+          setStatus(
+            "decisionStatus",
+            `Aguardando confiança mínima de ${(CONFIDENCE_THRESHOLD * 100).toFixed(0)}%.`,
+            "warn"
+          );
+          return;
+        }
+
+        if (label === candidateClass) {
+          candidateCount++;
+        } else {
+          candidateClass = label;
+          candidateCount = 1;
+        }
+
+        if (candidateCount >= SAME_CLASS_REQUIRED) {
+          const now = Date.now();
+
+          if (label !== lastSentClass || (now - lastSentAt) >= SEND_COOLDOWN_MS) {
+            const sent = await sendCommand(label);
+            if(!cameraRunning || token !== generation) return;
+
+            if (sent) {
+              lastSentClass = label;
+              lastSentAt = now;
+              setStatus("decisionStatus","Gesto confirmado: "+label,"ok");
+            }
+          }
+        }
+      } catch (error) {
+        console.error(error);
+        if(!cameraRunning || token !== generation) return;
+        setStatus("decisionStatus", "Erro na previsão: " + error.message, "bad");
+        log("ERRO previsão: " + error.message);
+      }
+    }
+
+    // ==========================================================
+    // MICRO:BIT / WEB SERIAL
+    // ==========================================================
+    function serialSupported() {
+      return "serial" in navigator;
+    }
+
+    async function connectMicrobit() {
+      if(mode !== "real" || serialBusy || serialWriter) return false;
+      if (!serialSupported()) {
+        setStatus(
+          "serialStatus",
+          "Este navegador não oferece Web Serial. Use Chrome/Chromium compatível.",
+          "bad"
+        );
+        return false;
+      }
+
+      try {
+        serialBusy = true; syncControls();
+        serialPort = await navigator.serial.requestPort();
+
+        // O micro:bit usa comunicação serial USB. 115200 é um valor padrão
+        // apropriado para este projeto.
+        await serialPort.open({ baudRate: 115200 });
+
+        serialWriter = serialPort.writable.getWriter();
+
+        setStatus("serialStatus", "Micro:bit conectado.", "ok");
+        $("connect").disabled = true;
+        $("disconnect").disabled = false;
+
+        log("Micro:bit conectado.");
+        $("sumSerial").textContent = "Modo Real: conectado";
+        return true;
+      } catch (error) {
+        console.error(error);
+        setStatus("serialStatus", "Não foi possível conectar: " + error.message, "bad");
+        log("ERRO serial: " + error.message);
+        try { if(serialPort) await serialPort.close(); } catch(_) {} serialPort = null;
+        return false;
+      } finally { serialBusy = false; syncControls(); }
+    }
+
+    async function sendCommand(command) {
+      if (!Object.hasOwn(COMMANDS,command) || sending) return false;
+      if(mode === "sim") { $("lastCommand").textContent = command; showLamp(command); $("testResult").textContent = "Cor simulada: "+command; return true; }
+
+      if (!serialWriter) {
+        setStatus(
+          "serialStatus",
+          "Conecte o micro:bit antes de enviar comandos.",
+          "warn"
+        );
+        return false;
+      }
+
+      try {
+        sending = true; syncControls();
+        const text = COMMANDS[command] + "\n";
+        const data = new TextEncoder().encode(text);
+
+        await serialWriter.write(data);
+
+        $("lastCommand").textContent = command;
+        showLamp(command);
+
+        setStatus("serialStatus", `Comando enviado: ${command}`, "ok");
+        log("Enviado → " + command);
+        $("testResult").textContent = "Comando enviado: "+command+" — confira o LED físico.";
+        return true;
+      } catch (error) {
+        console.error(error);
+        setStatus("serialStatus", "Erro ao enviar comando: " + error.message, "bad");
+        log("ERRO envio: " + error.message);
+        return false;
+      } finally { sending = false; syncControls(); }
+    }
+
+    async function disconnectMicrobit() {
+      if(serialBusy || sending) return false;
+      serialBusy = true; syncControls();
+      try {
+        if (serialWriter) {
+          serialWriter.releaseLock();
+          serialWriter = null;
+        }
+
+        if (serialPort) {
+          await serialPort.close();
+          serialPort = null;
+        }
+
+        $("connect").disabled = false;
+        $("disconnect").disabled = true;
+
+        setStatus("serialStatus", "Micro:bit desconectado.");
+        log("Micro:bit desconectado.");
+        $("sumSerial").textContent = mode === "real" ? "Modo Real: desconectado" : "Modo: Simulação";
+        return true;
+      } catch (error) {
+        console.error(error);
+        setStatus("serialStatus", "Erro ao desconectar: " + error.message, "bad");
+        log("ERRO desconexão: " + error.message);
+        return false;
+      } finally {serialBusy = false; syncControls();}
+    }
+
+    // ==========================================================
+    // EVENTOS
+    // ==========================================================
+    $("loadModel").addEventListener("click", loadModel);
+    $("startCamera").addEventListener("click", startCamera);
+    $("stopCamera").addEventListener("click", stopCamera);
+    function openTab(id) {
+      if(id !== "experiment" && cameraRunning) stopCamera();
+      if(cameraBusy) return;
+      document.querySelectorAll(".panel").forEach(e => e.hidden = e.id !== id);
+      document.querySelectorAll("[data-tab]").forEach(e => e.setAttribute("aria-pressed", String(e.dataset.tab === id)));
+      syncControls();
+    }
+    document.querySelectorAll("[data-tab]").forEach(e => e.addEventListener("click",()=>openTab(e.dataset.tab)));
+    $("goExperiment").addEventListener("click",()=>openTab("experiment"));
+    document.querySelectorAll('input[name="mode"]').forEach(e=>e.addEventListener("change",async()=>{
+      if(!e.checked) return;
+      if(e.value === "sim" && serialPort) {
+        const ok = await disconnectMicrobit();
+        if(!ok) {document.querySelector('input[value="real"]').checked = true; return;}
+      }
+      mode=e.value; $("hardware").hidden=mode!=="real";
+      $("sumSerial").textContent=mode==="sim"?"Modo: Simulação":"Modo Real: desconectado";
+      $("commandLabel").textContent=mode==="sim"?"Última cor simulada":"Último comando enviado";
+      $("signalNote").textContent=mode==="sim"?"Simulação: nenhuma comunicação USB.":"A cor indica o comando enviado, não a confirmação do LED físico.";
+      clearLamps(); $("lastCommand").textContent="—"; $("testResult").textContent="Nenhum teste realizado.";
+      syncControls();
+    }));
+    try { $("modelUrl").value=localStorage.getItem("semaforo-model-url")||""; } catch(_) {}
+    syncControls();
+    $("connect").addEventListener("click", connectMicrobit);
+    $("disconnect").addEventListener("click", disconnectMicrobit);
+
+    document.querySelectorAll(".manual").forEach(button => {
+      button.addEventListener("click", async () => {
+        if(!cameraRunning && !cameraBusy) await sendCommand(button.dataset.command);
+      });
+    });
+
+    window.addEventListener("beforeunload", async () => {
+      try {
+        if (webcam) webcam.stop();
+        if (serialWriter) serialWriter.releaseLock();
+        if (serialPort) await serialPort.close();
+      } catch (_) {}
+    });
+
+    // Aviso inicial.
+    if (!serialSupported()) {
+      setStatus(
+        "serialStatus",
+        "Web Serial não está disponível neste navegador. Use Chrome/Chromium compatível.",
+        "warn"
+      );
+      log("Web Serial indisponível.");
+    } else {
+      log("Web Serial disponível.");
+    }
+  </script>
+  <footer class="anna-institutional-footer"><strong>Parte do ecossistema AnnA One — Tecnologia e educação juntas.</strong><span>© <span data-anna-year>2026</span> AnnA One. Todos os direitos reservados.</span><small>Projeto e desenvolvimento original. Reprodução ou distribuição não autorizada sujeita à legislação aplicável.</small></footer>
+</body>
+</html>
