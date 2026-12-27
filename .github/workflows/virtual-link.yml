@@ -1,0 +1,15 @@
+name: LabPC - atalho AnnA Virtual
+on:
+  pull_request:
+    paths: ['index.html','tests/virtual-link.py','.github/workflows/virtual-link.yml']
+  push:
+    branches: [main]
+    paths: ['index.html','tests/virtual-link.py','.github/workflows/virtual-link.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/virtual-link.py
